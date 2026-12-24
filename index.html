@@ -393,19 +393,23 @@ section{scroll-margin-top:calc(var(--head-h) + 8px);padding-top:clamp(84px,13vh,
 @media(prefers-reduced-motion:reduce){.work-hint .arr{animation:none}}
 /* Selected Work: ONE moving row. Exactly 3 cards visible on
    desktop (same size/style as before), the rest follow one by
-   one in an endless loop. Cards ride a slight curved arc:
-   the centre card sits higher, larger and straight, the edge
-   cards drop a touch, tilt a few degrees and scale down
-   (transforms are fed per-frame from JS). */
-.work-viewport{overflow:hidden;padding:26px 0 22px;
+   one in an endless loop. Cards ride a strong curved arc, like
+   the rim of a wheel facing you: the centre card sits highest,
+   largest and straight, the side cards drop well below it,
+   rotate along the arc's tangent (~8deg), turn away in 3D
+   (rotateY + pushed back), scale down and dim a touch
+   (transforms are fed per-frame from JS). The generous vertical
+   padding is the room the arc needs so dropped, rotated corners
+   never clip. */
+.work-viewport{overflow:hidden;padding:38px 0 82px;
   cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent);
   mask-image:linear-gradient(90deg,transparent,#000 44px,#000 calc(100% - 44px),transparent)}
 .work-viewport.dragging{cursor:grabbing}
 .work-track{display:flex;gap:clamp(22px,3vw,40px);width:max-content;will-change:transform}
-.work{text-decoration:none;display:block;min-width:0;flex:none;
+.work{text-decoration:none;display:block;min-width:0;flex:none;position:relative;
   width:calc((min(1680px,100vw) - 2*var(--pad) - 2*clamp(22px,3vw,40px))/3);
-  transform-origin:50% 42%;will-change:transform}
+  transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
 .work img{-webkit-user-drag:none}
 .work-img{position:relative;overflow:hidden;border-radius:20px;background:#e6e4db;aspect-ratio:.92;
   box-shadow:0 24px 44px -22px rgba(16,16,16,.38),inset 0 0 0 1px rgba(16,16,16,.07)}
@@ -416,7 +420,7 @@ section{scroll-margin-top:calc(var(--head-h) + 8px);padding-top:clamp(84px,13vh,
   font-weight:700;font-size:14px;border-radius:999px;padding:11px 20px;z-index:2;
   opacity:0;transition:opacity .35s ease}
 .work:hover .work-view,.work:focus-visible .work-view{opacity:1}
-.work-more{margin-top:clamp(36px,5.5vh,56px);background:var(--dark);color:#f6f5f1;border-radius:20px;
+.work-more{margin-top:clamp(6px,1.5vh,14px);background:var(--dark);color:#f6f5f1;border-radius:20px;
   padding:clamp(34px,5vw,60px);display:flex;flex-wrap:wrap;align-items:center;
   justify-content:space-between;gap:22px;text-decoration:none;transition:background .35s ease}
 .work-more:hover{background:#1c1c1c}
@@ -427,19 +431,21 @@ section{scroll-margin-top:calc(var(--head-h) + 8px);padding-top:clamp(84px,13vh,
   padding:15px 28px;font-size:15.5px}
 @media(max-width:1024px){
   .work{width:calc((100vw - 2*var(--pad) - clamp(22px,3vw,40px))/2)}
+  .work-viewport{padding:34px 0 74px}
 }
 @media(max-width:640px){
   /* one card visible, the next peeking in from the edge */
   .work{width:calc((100vw - 2*var(--pad))*.84)}
   .work-img{aspect-ratio:1.05}
-  .work-viewport{padding:20px 0 18px;
+  /* room for the peeking side cards to drop and tilt on the arc */
+  .work-viewport{padding:32px 0 72px;
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);
     mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
 }
-body:not(.js) .work-viewport{overflow-x:auto;cursor:auto;touch-action:auto}
+body:not(.js) .work-viewport{overflow-x:auto;cursor:auto;touch-action:auto;padding:26px 0 22px}
 @media(prefers-reduced-motion:reduce){
-  /* no auto-move: a plain scrollable row */
-  .work-viewport{overflow-x:auto;overflow-y:hidden;cursor:auto;touch-action:auto;
+  /* no auto-move, no arc: a plain scrollable row */
+  .work-viewport{overflow-x:auto;overflow-y:hidden;cursor:auto;touch-action:auto;padding:26px 0 22px;
     scroll-snap-type:x proximity;scrollbar-width:none;
     -webkit-mask-image:none;mask-image:none}
   .work-viewport::-webkit-scrollbar{display:none}
@@ -2097,12 +2103,18 @@ body.menu-open #stickyCta{display:none}
     if (fill) fill.style.transform = "scaleX(1)";
   }
 
-  /* ---------- Selected Work: one moving, slightly curved row ----------
-     3 cards visible (2 on tablet, 1 + a peek on phones), the rest
-     follow one by one in an endless loop. Each card rides a gentle
-     arc: centre = higher, larger, straight; edges = a little lower,
-     tilted a few degrees, scaled down. Pauses on hover / focus /
-     touch so cards stay clickable; drag or swipe to browse.
+  /* ---------- Selected Work: one moving, strongly curved row ----------
+     3 cards visible (2 on tablet, 1 + curved peeks on phones), the
+     rest follow one by one in an endless loop. Each card rides a
+     pronounced arc like a carousel wheel: centre = highest, largest,
+     straight and closest; sides = dropped well down, rotated along
+     the tangent (~8deg for the neighbours, ~10deg leaving), turned
+     away in 3D and pushed back, scaled down, slightly dimmed.
+     Distance is measured in card steps (t: 0 centre, ±1 neighbour)
+     so the curve feels the same at every width, and every term
+     saturates smoothly so exiting cards ease around the wheel
+     instead of falling off it. Pauses on hover / focus / touch so
+     cards stay clickable; drag or swipe to browse.
      Reduced motion: no auto-move, plain scrollable row. */
   (function(){
     var viewport = document.getElementById("workViewport");
@@ -2119,7 +2131,7 @@ body.menu-open #stickyCta{display:none}
       var shown = originals;
       /* clear clones from any previous build (e.g. on resize) */
       Array.prototype.slice.call(track.querySelectorAll(".work-clone")).forEach(function(c){ c.remove(); });
-      originals.forEach(function(c){ c.style.transform = ""; });
+      originals.forEach(function(c){ c.style.transform = ""; c.style.filter = ""; c.style.zIndex = ""; });
       offset = 0;
       if (!shown.length){ setWidth = 0; track.style.transform = ""; return; }
       gap = parseFloat(getComputedStyle(track).columnGap) || 0;
@@ -2151,22 +2163,31 @@ body.menu-open #stickyCta{display:none}
       offset = ((offset % setWidth) + setWidth) % setWidth;
       track.style.transform = "translate3d(" + (-offset) + "px,0,0)";
       if (reduced) return;
-      /* the curve: transform each card by its distance from centre */
+      /* the curve: transform each card by its distance from centre,
+         in card steps, so neighbours always sit one full step down
+         the arc whatever the screen width */
       var vw = viewport.clientWidth, centre = vw / 2;
-      var lift = vw <= 640 ? 12 : 21;
+      var dropMax = vw <= 640 ? 74 : 92;
       var cards = track.children;
       for (var i = 0; i < cards.length; i++){
         var card = cards[i];
         if (card._x == null) continue;
         var cx = card._x - offset + card._w / 2;
         if (cx < -card._w || cx > vw + card._w) continue;
-        var n = (cx - centre) / centre;               /* -1 edge .. 0 centre .. 1 edge */
-        var an = Math.min(Math.abs(n), 1.25);
-        var y = lift * Math.min(n * n, 1);
-        var rot = 3.1 * n;
-        var sc = 1 - .045 * an;
-        card.style.transform = "translateY(" + y.toFixed(1) + "px) rotate(" +
-          rot.toFixed(2) + "deg) scale(" + sc.toFixed(3) + ")";
+        var t = (cx - centre) / (card._w + gap);      /* 0 centre, ±1 neighbour */
+        var tc = Math.max(-1.8, Math.min(1.8, t));
+        var at = Math.abs(tc);
+        var f = (at * at) / (.55 + at * at);          /* 0 centre .. .65 neighbour .. ~.85 leaving */
+        var y = dropMax * f;                          /* neighbour drops ~59px (48px on phones) */
+        var rot = 13.5 * tc / (.65 + at);             /* tangent tilt: ~8.2deg neighbour, ~10deg leaving */
+        var ry = 15 * tc / (.7 + at);                 /* 3D turn-away: ~8.8deg neighbour */
+        var sc = 1.045 - .135 * f;                    /* centre largest, neighbour ~.96 */
+        var z = -52 * f;                              /* sides pushed back on the wheel */
+        card.style.transform = "perspective(1150px) translateY(" + y.toFixed(1) +
+          "px) translateZ(" + z.toFixed(1) + "px) rotateY(" + ry.toFixed(2) +
+          "deg) rotate(" + rot.toFixed(2) + "deg) scale(" + sc.toFixed(3) + ")";
+        card.style.filter = "brightness(" + (1 - .09 * f).toFixed(3) + ")";
+        card.style.zIndex = String(100 - Math.round(at * 20)); /* centre rides on top */
       }
     }
 
