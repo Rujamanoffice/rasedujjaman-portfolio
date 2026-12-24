@@ -413,12 +413,15 @@ section{scroll-margin-top:calc(var(--head-h) + 8px);padding-top:clamp(84px,13vh,
 .work-viewport{overflow:hidden;width:100vw;margin-left:calc(50% - 50vw);
   padding:30px 0 104px;transform-origin:50% 50%;
   cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
-.work-viewport.dragging{cursor:grabbing}
+.work-viewport.dragging,.work-viewport.dragging .work,
+.work-viewport.dragging .work img{cursor:grabbing}
+.work-viewport.dragging .work-view{opacity:0}
 .work-track{display:flex;gap:clamp(10px,1vw,18px);width:max-content;will-change:transform}
-.work{text-decoration:none;display:block;min-width:0;flex:none;position:relative;
+.work{text-decoration:none;display:block;min-width:0;flex:none;position:relative;cursor:grab;
   width:min(440px,max(23vw,min(62vw,300px)));
-  transform-origin:50% 50%;will-change:transform;backface-visibility:hidden}
-.work img{-webkit-user-drag:none}
+  transform-origin:50% 50%;will-change:transform;backface-visibility:hidden;
+  -webkit-user-drag:none}
+.work img{-webkit-user-drag:none;cursor:grab}
 .work-img{position:relative;overflow:hidden;border-radius:14px;background:#e6e4db;aspect-ratio:.72;
   box-shadow:0 18px 34px -24px rgba(16,16,16,.30),inset 0 0 0 1px rgba(16,16,16,.07)}
 .work-img img{width:100%;height:100%;object-fit:cover;transform:scale(1.01);
@@ -446,13 +449,15 @@ section{scroll-margin-top:calc(var(--head-h) + 8px);padding-top:clamp(84px,13vh,
   .work-viewport{padding:24px 0 76px}
 }
 body:not(.js) .work-viewport{overflow-x:auto;cursor:auto;touch-action:auto;padding:26px 0 22px}
+body:not(.js) .work,body:not(.js) .work img{cursor:pointer}
 @media(prefers-reduced-motion:reduce){
   /* no auto-move, no arc: a plain scrollable row */
   .work-viewport{overflow-x:auto;overflow-y:hidden;cursor:auto;touch-action:auto;padding:26px 0 22px;
     scroll-snap-type:x proximity;scrollbar-width:none;
     -webkit-mask-image:none;mask-image:none}
   .work-viewport::-webkit-scrollbar{display:none}
-  .work{scroll-snap-align:start}
+  .work{scroll-snap-align:start;cursor:pointer}
+  .work img{cursor:pointer}
   .work-img img{transition:none}
 }
 
@@ -2083,7 +2088,10 @@ body.menu-open #stickyCta{display:none}
     var originals = Array.prototype.slice.call(track.querySelectorAll(".work"));
     var gap = 0, setWidth = 0, offset = 0, last = 0, rafId = null;
     var hoverPause = false, focusPause = false, touchPause = false;
-    var dragging = false, dragMoved = 0, dragStartX = 0, dragStartOffset = 0, dragVel = 0, lastDragX = 0, lastDragT = 0;
+    var dragging = false, dragMoved = 0, dragStartX = 0, dragStartOffset = 0;
+    var dragPointerId = null, dragCaptured = false, dragSamples = [];
+    var momentumVel = 0;          /* offset velocity, px/s, after release */
+    var suppressClickUntil = 0, lastPointerDownAt = -1e9;
     var inView = true, resumeAt = 0;
     function flowSpeed(){
       /* slow, even drift, scaled gently with the viewport */
@@ -2121,6 +2129,13 @@ body.menu-open #stickyCta{display:none}
         }
       }
       Array.prototype.forEach.call(track.children, function(card){
+        /* cards are links with images: without this the browser
+           starts a native link/image drag and the carousel
+           never sees the pointer move */
+        card.draggable = false;
+        Array.prototype.forEach.call(card.querySelectorAll("img"), function(img){
+          img.draggable = false;
+        });
         card._x = card.style.display === "none" ? null : card.offsetLeft;
         card._w = card.offsetWidth;
         card._h = card.offsetHeight;
@@ -2194,6 +2209,18 @@ body.menu-open #stickyCta{display:none}
       rafId = requestAnimationFrame(tick);
       var dt = Math.min((now - last) / 1000, .05); last = now;
       if (!setWidth || dragging) return;
+      /* inertia after a drag/swipe: glides and eases out even
+         while the pointer still hovers the row */
+      if (momentumVel && !document.hidden){
+        offset += momentumVel * dt;
+        momentumVel *= Math.exp(-dt * 3.0);
+        if (Math.abs(momentumVel) < 18){
+          momentumVel = 0;
+          resumeAt = Math.max(resumeAt, now + 700);
+        }
+        render(now);
+        return;
+      }
       var paused = hoverPause || focusPause || touchPause || !inView ||
         document.hidden || now < resumeAt;
       if (!paused){
@@ -2212,6 +2239,10 @@ body.menu-open #stickyCta{display:none}
     viewport.addEventListener("pointerenter", function(e){ if (e.pointerType === "mouse") hoverPause = true; });
     viewport.addEventListener("pointerleave", function(){ hoverPause = false; });
     viewport.addEventListener("focusin", function(e){
+      /* focus from a mouse/touch press must not snap the row
+         to that card or freeze the flow — only keyboard focus
+         pauses and centres */
+      if (performance.now() - lastPointerDownAt < 600) return;
       focusPause = true;
       var card = e.target.closest ? e.target.closest(".work") : null;
       if (card && card._x != null && !reduced){
@@ -2244,42 +2275,76 @@ body.menu-open #stickyCta{display:none}
       resumeAt = performance.now() + 2600; touchPause = false;
     }, { passive: true });
 
-    /* drag / swipe */
-    viewport.addEventListener("pointerdown", function(e){
-      if (reduced || e.button > 0) return;
-      dragging = true; dragMoved = 0;
-      dragStartX = lastDragX = e.clientX; dragStartOffset = offset;
-      lastDragT = performance.now(); dragVel = 0;
-      viewport.classList.add("dragging");
-    });
-    viewport.addEventListener("pointermove", function(e){
-      if (!dragging) return;
+    /* drag / swipe — mouse, touch and pen, starting anywhere
+       on a card (image or link included). Move/up are tracked
+       on window so a fast drag that leaves the row still
+       follows the pointer; pointer capture is taken only
+       once the drag is real, so a plain click still lands on
+       the card link and opens Behance. */
+    function onDragMove(e){
+      if (!dragging || e.pointerId !== dragPointerId) return;
       var dx = e.clientX - dragStartX;
       dragMoved = Math.max(dragMoved, Math.abs(dx));
       var now = performance.now();
-      if (now > lastDragT) dragVel = (e.clientX - lastDragX) / (now - lastDragT) * 1000;
-      lastDragX = e.clientX; lastDragT = now;
+      dragSamples.push({ x: e.clientX, t: now });
+      while (dragSamples.length > 2 && now - dragSamples[0].t > 120) dragSamples.shift();
+      if (dragMoved > 4){
+        if (e.cancelable) e.preventDefault();
+        if (!dragCaptured && viewport.setPointerCapture){
+          try { viewport.setPointerCapture(dragPointerId); dragCaptured = true; }
+          catch (err){ /* synthetic / already-released pointer */ }
+        }
+        viewport.classList.add("dragging");
+      }
       offset = dragStartOffset - dx;
       render(now);
-    });
-    function endDrag(){
-      if (!dragging) return;
+    }
+    function endDrag(e, cancelled){
+      if (!dragging || (e && e.pointerId !== dragPointerId)) return;
       dragging = false;
       viewport.classList.remove("dragging");
-      /* a little glide, then the row carries on by itself */
-      if (Math.abs(dragVel) > 60) offset -= dragVel * .18;
-      resumeAt = performance.now() + 900;
-      render(performance.now());
+      window.removeEventListener("pointermove", onDragMove);
+      window.removeEventListener("pointerup", onDragUp);
+      window.removeEventListener("pointercancel", onDragCancel);
+      var now = performance.now();
+      /* release velocity from the last ~120ms of movement;
+         holding still before letting go means no glide */
+      var vel = 0, s = dragSamples;
+      if (!cancelled && s.length > 1 && now - s[s.length - 1].t < 90){
+        var first = s[0], lastS = s[s.length - 1];
+        if (lastS.t > first.t) vel = (lastS.x - first.x) / (lastS.t - first.t) * 1000;
+      }
+      momentumVel = Math.max(-2400, Math.min(2400, -vel));
+      if (Math.abs(momentumVel) < 60) momentumVel = 0;
+      /* a real drag must not open Behance on release */
+      if (dragMoved > 7) suppressClickUntil = now + 400;
+      resumeAt = now + 900;
+      dragPointerId = null; dragCaptured = false; dragSamples = [];
+      render(now);
     }
-    viewport.addEventListener("pointerup", endDrag);
-    viewport.addEventListener("pointercancel", endDrag);
-    /* a real drag must not open Behance on release */
-    viewport.addEventListener("click", function(e){
-      if (dragMoved > 7){ e.preventDefault(); e.stopPropagation(); dragMoved = 0; }
-    }, true);
-    viewport.querySelectorAll("img").forEach(function(img){
-      img.addEventListener("dragstart", function(e){ e.preventDefault(); });
+    function onDragUp(e){ endDrag(e, false); }
+    function onDragCancel(e){ endDrag(e, true); }
+    viewport.addEventListener("pointerdown", function(e){
+      lastPointerDownAt = performance.now();
+      if (reduced || dragging) return; /* extra fingers: already dragging */
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      dragging = true; dragMoved = 0; momentumVel = 0;
+      dragPointerId = e.pointerId; dragCaptured = false;
+      dragStartX = e.clientX; dragStartOffset = offset;
+      dragSamples = [{ x: e.clientX, t: performance.now() }];
+      window.addEventListener("pointermove", onDragMove, { passive: false });
+      window.addEventListener("pointerup", onDragUp);
+      window.addEventListener("pointercancel", onDragCancel);
     });
+    window.addEventListener("blur", function(){ endDrag(null, true); });
+    viewport.addEventListener("click", function(e){
+      if (performance.now() < suppressClickUntil){
+        e.preventDefault(); e.stopPropagation();
+      }
+    }, true);
+    /* belt and braces: no native link/image drag, ever,
+       including on the loop clones */
+    viewport.addEventListener("dragstart", function(e){ e.preventDefault(); });
 
     if ("IntersectionObserver" in window){
       new IntersectionObserver(function(entries){ inView = entries[0].isIntersecting; },
@@ -2526,6 +2591,7 @@ body.menu-open #stickyCta{display:none}
     }
     if (workViewport){
       workViewport.addEventListener("mousemove", function(e){
+        if (workViewport.classList.contains("dragging")) return;
         var card = e.target.closest ? e.target.closest(".work") : null;
         var frame = card ? card.querySelector(".work-img") : null;
         if (!frame) return;
