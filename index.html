@@ -850,9 +850,9 @@ body.fine .work-view{left:0;top:0;right:auto;bottom:auto;pointer-events:none;wil
 .testi-num.tick{animation:testiNum .65s var(--ease)}
 @keyframes testiNum{from{opacity:0;transform:translateX(46px)}}
 .testi-viewport{position:relative;z-index:1;overflow:hidden;cursor:grab;
-  touch-action:pan-y}
+  touch-action:pan-y;transition:height .85s var(--ease)}
 .testi-viewport.dragging{cursor:grabbing}
-.testi-track{display:flex;align-items:stretch;will-change:transform;
+.testi-track{display:flex;align-items:flex-start;will-change:transform;
   transition:transform .85s var(--ease)}
 .testi-viewport.dragging .testi-track{transition:none}
 .testi-slide{flex:0 0 100%;min-width:0;margin:0;display:flex;flex-direction:column;
@@ -871,6 +871,13 @@ body.fine .work-view{left:0;top:0;right:auto;bottom:auto;pointer-events:none;wil
   background:linear-gradient(transparent 60%,rgba(242,213,15,.45) 60%)}
 .testi-slide.long blockquote p{max-width:42ch;line-height:1.32;
   font-size:clamp(21px,2.4vw,33px)}
+/* extra-long review: smaller, wider measure so the whole
+   message reads comfortably inside the panel */
+.testi-slide.xlong blockquote p{max-width:64ch;line-height:1.55;
+  font-size:clamp(17px,1.55vw,21px);font-weight:560;letter-spacing:-.01em}
+.testi-slide.xlong blockquote p.lead{max-width:34ch;line-height:1.2;
+  font-size:clamp(23px,2.5vw,34px);font-weight:740;letter-spacing:-.02em}
+.testi-slide.xlong blockquote p+p{margin-top:1em}
 .testi-who{display:flex;align-items:center;gap:18px;
   margin-top:clamp(34px,5.5vh,56px);padding-top:clamp(22px,3.5vh,30px);
   border-top:1.5px solid #333}
@@ -923,6 +930,8 @@ body:not(.js) .testi-track{flex-direction:column;gap:64px}
   .testi-num{font-size:132px;top:-.05em}
   .testi-slide blockquote p{font-size:26px;line-height:1.24}
   .testi-slide.long blockquote p{font-size:21px;line-height:1.34}
+  .testi-slide.xlong blockquote p{font-size:16.5px;line-height:1.55}
+  .testi-slide.xlong blockquote p.lead{font-size:23px;line-height:1.22}
   .testi-ava{width:64px;height:64px;font-size:26px}
   .testi-who{gap:14px}
   .testi-btn{width:52px;height:52px;font-size:20px}
@@ -931,7 +940,7 @@ body:not(.js) .testi-track{flex-direction:column;gap:64px}
   .testi-arrows{margin-left:auto}
 }
 @media(prefers-reduced-motion:reduce){
-  .testi-track{transition:none}
+  .testi-track,.testi-viewport{transition:none}
   .testi-num.tick,.testi-count.tick,
   .testi-slide.active .testi-meta,.testi-slide.active blockquote,
   .testi-slide.active .testi-who,.testi-slide.active .testi-ava{animation:none}
@@ -1438,8 +1447,8 @@ body.menu-open #stickyCta{display:none}
   <section id="process">
     <div class="wrap">
       <div class="sec-head">
-        <h2><span class="idx">05</span>How I<br />Work</h2>
-        <p class="note">Four simple steps, start to finish &mdash; so you always know what happens next.</p>
+        <h2><span class="idx">05</span>My<br />Process</h2>
+        <p class="note">How I work, in four simple steps &mdash; start to finish, so you always know what happens next.</p>
       </div>
       <ol class="process-steps">
         <li>
@@ -1479,7 +1488,7 @@ body.menu-open #stickyCta{display:none}
           <span class="testi-num" id="testiNum" aria-hidden="true">01</span>
           <div class="testi-viewport" id="testiViewport">
             <div class="testi-track" id="testiTrack">
-              <figure class="testi-slide active" role="group" aria-roledescription="slide" aria-label="1 of 3">
+              <figure class="testi-slide active" role="group" aria-roledescription="slide" aria-label="1 of 4">
                 <div class="testi-meta mono">
                   <span class="testi-stars" role="img" aria-label="Rated 5 out of 5 stars">★★★★★</span>
                   <span class="rule" aria-hidden="true"></span>
@@ -1491,7 +1500,7 @@ body.menu-open #stickyCta{display:none}
                   <span class="testi-id"><strong>Anni Linnavirta</strong><span>Founder &amp; CEO / Partner at Anmari Group Oy</span></span>
                 </figcaption>
               </figure>
-              <figure class="testi-slide" role="group" aria-roledescription="slide" aria-label="2 of 3" aria-hidden="true">
+              <figure class="testi-slide" role="group" aria-roledescription="slide" aria-label="2 of 4" aria-hidden="true">
                 <div class="testi-meta mono">
                   <span class="testi-stars" role="img" aria-label="Rated 5 out of 5 stars">★★★★★</span>
                   <span class="rule" aria-hidden="true"></span>
@@ -1503,7 +1512,7 @@ body.menu-open #stickyCta{display:none}
                   <span class="testi-id"><strong>randymc23</strong><span>United States</span></span>
                 </figcaption>
               </figure>
-              <figure class="testi-slide long" role="group" aria-roledescription="slide" aria-label="3 of 3" aria-hidden="true">
+              <figure class="testi-slide long" role="group" aria-roledescription="slide" aria-label="3 of 4" aria-hidden="true">
                 <div class="testi-meta mono">
                   <span class="testi-stars" role="img" aria-label="Rated 5 out of 5 stars">★★★★★</span>
                   <span class="rule" aria-hidden="true"></span>
@@ -1515,6 +1524,23 @@ body.menu-open #stickyCta{display:none}
                   <span class="testi-id"><strong>bayleywhiteoak1</strong><span>United Kingdom</span></span>
                 </figcaption>
               </figure>
+              <figure class="testi-slide xlong" role="group" aria-roledescription="slide" aria-label="4 of 4" aria-hidden="true">
+                <div class="testi-meta mono">
+                  <span class="testi-stars" role="img" aria-label="Rated 5 out of 5 stars">★★★★★</span>
+                  <span class="rule" aria-hidden="true"></span>
+                  <span>Client review</span>
+                </div>
+                <blockquote>
+                  <p class="lead">Excellent Experience – Highly Recommended!</p>
+                  <p>I had a fantastic experience working with Mohammed on my packaging design project. His communication was excellent, and he was highly responsive, professional, and attentive to every detail. He understood the brief perfectly and delivered the design exactly in line with my expectations.</p>
+                  <p>What truly stands out is the combination of high-quality work and economical pricing. He offers excellent value for money without compromising on the quality of his designs. The entire process was smooth, efficient, and hassle-free, with great attention to detail and a genuine commitment to client satisfaction.</p>
+                  <p>I would highly recommend Mohammed to anyone looking for a talented, reliable, and budget-friendly packaging designer and I look forward to working with him again on future projects!</p>
+                </blockquote>
+                <figcaption class="testi-who">
+                  <span class="testi-ava" aria-hidden="true">A</span>
+                  <span class="testi-id"><strong>CA Abdulkadir Rassiwala</strong><span>AZMISTA GROUP LLC</span></span>
+                </figcaption>
+              </figure>
             </div>
           </div>
 
@@ -1523,8 +1549,9 @@ body.menu-open #stickyCta{display:none}
               <button class="testi-seg" type="button" aria-label="Review 1: Anni Linnavirta" aria-current="true"><i><b></b></i></button>
               <button class="testi-seg" type="button" aria-label="Review 2: randymc23" aria-current="false"><i><b></b></i></button>
               <button class="testi-seg" type="button" aria-label="Review 3: bayleywhiteoak1" aria-current="false"><i><b></b></i></button>
+              <button class="testi-seg" type="button" aria-label="Review 4: CA Abdulkadir Rassiwala" aria-current="false"><i><b></b></i></button>
             </div>
-            <span class="testi-count mono" id="testiCount">01 / 03</span>
+            <span class="testi-count mono" id="testiCount">01 / 04</span>
             <button class="testi-btn pause" id="testiPause" type="button" aria-label="Pause auto-advance" aria-pressed="false"><span aria-hidden="true">❚❚</span></button>
             <div class="testi-arrows">
               <button class="testi-btn prev" id="testiPrev" type="button" aria-label="Previous testimonial">&larr;</button>
@@ -2063,7 +2090,7 @@ body.menu-open #stickyCta{display:none}
     if (processSteps.length){
       var processTl = gsap.timeline({
         scrollTrigger: {
-          trigger: ".process-steps", start: "top 84%", end: "bottom 40%",
+          trigger: ".process-steps", start: "top 92%", end: "bottom 58%",
           scrub: .6,
           onUpdate: function(self){
             var starts = [0, .21, .43, .64];
@@ -2078,7 +2105,7 @@ body.menu-open #stickyCta{display:none}
         { "--process-progress": 0 },
         { "--process-progress": 1, duration: 2.8, ease: "none" }, 0);
       processTl.fromTo(processSteps,
-        { y: 46, opacity: .14 },
+        { y: 46, opacity: .45 },
         { y: 0, opacity: 1, duration: 1, ease: "power2.out", stagger: .6 }, 0);
     }
 
@@ -2794,8 +2821,19 @@ body.menu-open #stickyCta{display:none}
         "translateX(" + (-cur * width() + (extraPx || 0)) + "px)";
     }
 
-    /* auto-advance with a progress fill on the active segment */
-    var DURATION = 8000, raf = null, startedAt = 0, elapsed = 0,
+    /* panel height follows the active slide, so a long review
+       gets its room without leaving the short ones swimming */
+    function syncHeight(){
+      viewport.style.height = slides[cur].offsetHeight + "px";
+    }
+
+    /* auto-advance with a progress fill on the active segment;
+       longer reviews stay up longer so they can actually be read */
+    var durations = slides.map(function(s){
+      var words = s.textContent.trim().split(/\s+/).length;
+      return Math.min(24000, Math.max(8000, 4500 + words * 130));
+    });
+    var raf = null, startedAt = 0, elapsed = 0,
         hovering = false, focused = false, inView = false, dragging = false,
         userPaused = false;
     function canPlay(){
@@ -2808,8 +2846,8 @@ body.menu-open #stickyCta{display:none}
       if (!startedAt) startedAt = now;
       var done = elapsed + (now - startedAt);
       if (fills[cur]) fills[cur].style.transform =
-        "scaleX(" + Math.min(done / DURATION, 1) + ")";
-      if (done >= DURATION){ show(cur + 1); return; }
+        "scaleX(" + Math.min(done / durations[cur], 1) + ")";
+      if (done >= durations[cur]){ show(cur + 1); return; }
       raf = requestAnimationFrame(frame);
     }
     function play(){
@@ -2826,6 +2864,7 @@ body.menu-open #stickyCta{display:none}
     function show(i){
       cur = (i + slides.length) % slides.length;
       place(0);
+      syncHeight();
       slides.forEach(function(s, j){
         s.classList.toggle("active", j === cur);
         if (j === cur) s.removeAttribute("aria-hidden");
@@ -2919,9 +2958,13 @@ body.menu-open #stickyCta{display:none}
     var resizeTimer = null;
     window.addEventListener("resize", function(){
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function(){ place(0); }, 80);
+      resizeTimer = setTimeout(function(){ place(0); syncHeight(); }, 80);
     });
     place(0);
+    syncHeight();
+    window.addEventListener("load", syncHeight);
+    if (document.fonts && document.fonts.ready)
+      document.fonts.ready.then(syncHeight);
 
     if (hasGsap && window.ScrollTrigger && !reduced){
       gsap.from(slider, {
